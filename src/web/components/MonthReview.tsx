@@ -153,7 +153,7 @@ function cashSplit(parts: MonthWhereItem['parts']): { current: number; savings: 
   return { current: fromMinor(current), savings: fromMinor(savings) };
 }
 
-/** One row of "Where it went": its label, the first four parts (then "and N more"), and its amount. */
+/** One row of "Where it went": its label, every part on its own line, and its amount. */
 function WhereRow({ label, amount, parts }: { label: string; amount: number; parts: MonthWhereItem['parts'] }) {
   return (
     <tr>
@@ -161,13 +161,11 @@ function WhereRow({ label, amount, parts }: { label: string; amount: number; par
         {label}
         {parts.length > 0 && (
           <div className="text-xs text-ink-3">
-            {parts.slice(0, 4).map((p, n) => (
-              <Fragment key={p.id}>
-                {n > 0 && ' · '}
+            {parts.map((p) => (
+              <div key={p.id}>
                 {p.name} <Money value={p.amount} decimals={0} sign={parts.length > 1} />
-              </Fragment>
+              </div>
             ))}
-            {parts.length > 4 && ` · and ${parts.length - 4} more`}
           </div>
         )}
       </td>
