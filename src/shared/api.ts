@@ -3473,7 +3473,7 @@ export interface MonthSummary {
 
 /** One item of where a month's money went. */
 export interface MonthWhereItem {
-  id: 'cash' | 'cards' | 'invested' | 'loans' | 'company' | 'unknown' | 'unexplained';
+  id: 'cash' | 'cards' | 'invested' | 'loans' | 'joint' | 'company' | 'unknown' | 'unexplained';
   label: string;
   /** Positive: money that went there (kept in cash, paid off cards, invested, paid for or lent to your company, sent away). */
   amount: number;

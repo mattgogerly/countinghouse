@@ -633,8 +633,8 @@ describe('what a share changes, and what it does not', () => {
     const m = new Analytics(store).month('2026-08');
     expect(m.spending.total).toBe(60);
     // £1,000 in, £500 of it theirs; £300 back, £150 of it from them.
-    expect(m.whereItWent.items.map((i) => [i.id, i.amount])).toEqual([['cash', -410], ['unknown', 350]]);
-    expect(m.whereItWent.items[1]!.parts).toEqual([{ id: 'joint:ours', name: 'The other owner’s share of ours', amount: 350, count: 2 }]);
+    expect(m.whereItWent.items.map((i) => [i.id, i.amount])).toEqual([['cash', -410], ['joint', 350]]);
+    expect(m.whereItWent.items[1]!.parts).toEqual([{ id: 'ours', name: 'ours', amount: 350, type: 'current' }]);
     expect(m.whereItWent.total).toBe(-60);
     expect(m.worth.change).toBe(-410);
   });
@@ -647,13 +647,13 @@ describe('what a share changes, and what it does not', () => {
       await s.addTransactions([tx(from.id, '2026-07-10', -1000, { category, counterpartyAccountId: to.id, transferGroup: 'tg_1' }), tx(to.id, '2026-07-10', 1000, { category: to.type === 'mortgage' ? category : 'contribution', counterpartyAccountId: from.id, transferGroup: 'tg_1' })], 'test');
       const m = new Analytics(s).month('2026-07');
       const { other, otherOwners } = m.worth.split;
-      return { items: Object.fromEntries(m.whereItWent.items.map((i) => [i.id, i.amount])), theirs: m.whereItWent.items.find((i) => i.id === 'unknown')?.parts[0], other, otherOwners, change: m.worth.change };
+      return { items: Object.fromEntries(m.whereItWent.items.map((i) => [i.id, i.amount])), theirs: m.whereItWent.items.find((i) => i.id === 'joint')?.parts[0], other, otherOwners, change: m.worth.change };
     };
     const [half, mine] = [{ ownershipShare: 0.5 }, acct('mine', 'current')];
-    expect(await move(mine, acct('broker', 'gia', half), 'investment-transfer')).toEqual({ items: { cash: -1000, invested: 500, unknown: 500 }, theirs: { id: 'joint:broker', name: 'The other owner’s share of broker', amount: 500, count: 1 }, other: -500, otherOwners: -500, change: -500 });
-    expect(await move(mine, acct('home', 'mortgage', half), 'loan-repayment')).toMatchObject({ items: { cash: -1000, loans: 500, unknown: 500 }, theirs: { id: 'joint:home' }, other: -500, otherOwners: -500, change: -500 });
+    expect(await move(mine, acct('broker', 'gia', half), 'investment-transfer')).toEqual({ items: { cash: -1000, invested: 500, joint: 500 }, theirs: { id: 'broker', name: 'broker', amount: 500, type: 'gia' }, other: -500, otherOwners: -500, change: -500 });
+    expect(await move(mine, acct('home', 'mortgage', half), 'loan-repayment')).toMatchObject({ items: { cash: -1000, loans: 500, joint: 500 }, theirs: { id: 'home' }, other: -500, otherOwners: -500, change: -500 });
     // Out of a joint account into one of yours: half of what arrives is from its other owner.
-    expect(await move(acct('ours', 'current', half), acct('isa', 'stocks_isa'), 'investment-transfer')).toMatchObject({ items: { cash: -500, invested: 1000, unknown: -500 }, theirs: { id: 'joint:ours', amount: -500 }, other: 500, otherOwners: 500, change: 500 });
+    expect(await move(acct('ours', 'current', half), acct('isa', 'stocks_isa'), 'investment-transfer')).toMatchObject({ items: { cash: -500, invested: 1000, joint: -500 }, theirs: { id: 'ours', amount: -500 }, other: 500, otherOwners: 500, change: 500 });
     // Between two accounts of yours, none.
     const own = await move(mine, acct('broker', 'gia'), 'investment-transfer');
     expect(own).toMatchObject({ items: { cash: -1000, invested: 1000 }, change: 0 });

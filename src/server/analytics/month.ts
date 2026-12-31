@@ -126,6 +126,7 @@ const WHERE_LABELS: Record<MonthWhereItem['id'] | 'companyBack' | 'loansBack', s
   invested: 'Put into ISAs, pensions and investments',
   loans: 'Paid off loans',
   loansBack: 'Interest added to loans',
+  joint: 'Settled with the other owner',
   company: 'Paid for or lent to your company',
   companyBack: 'Paid back by your company',
   unknown: 'Moved between accounts',
@@ -145,6 +146,8 @@ export class MonthContext {
   /** Cash and cheques paid in, by transaction id. */
   private readonly cash: ReturnType<typeof paidInto>;
   private readonly linesCache = new Map<string, MonthLines>();
+  /** A month's other owners' share of money moved between accounts, by joint account (for the worth split). */
+  private readonly jointSharesCache = new Map<string, Map<string, number>>();
 
   constructor(
     readonly store: Store,
@@ -567,8 +570,8 @@ export class MonthContext {
   /** What moving money between your accounts left with the other owners of joint ones in the month, net, in pence (FORMULAS.md §18, "Worth split"). */
   private withOtherOwners(month: string): number {
     if (![...this.accounts.values()].some(isJoint)) return 0;
-    const unknown = this.whereItWent(month).items.find((i) => i.id === 'unknown');
-    return (unknown?.parts ?? []).filter((p) => p.id.startsWith('joint:')).reduce((x, p) => x + toMinor(p.amount), 0);
+    this.whereItWent(month);
+    return [...(this.jointSharesCache.get(month)?.values() ?? [])].reduce((s, v) => s + v, 0);
   }
 
   /**
@@ -587,6 +590,10 @@ export class MonthContext {
     const unknown = new Map<string, { name: string; minor: number; count: number }>();
     const company = new Map<string, { name: string; minor: number; count: number }>();
     const loanParts = new Map<string, number>();
+    // Money between you and the joint accounts, netted: other owners' share of what you paid in or
+    // took out, and what went in or out of a joint account with no other side (their payments in).
+    const jointShares = new Map<string, number>();
+    const jointMoved = new Map<string, { name: string; minor: number; count: number }>();
     const pairs = new Map<string, Transaction[]>();
     for (const t of store.transactions()) if (t.transferGroup && t.date >= addDays(from, -10) && t.date <= addDays(to, 10)) (pairs.get(t.transferGroup) ?? pairs.set(t.transferGroup, []).get(t.transferGroup)!).push(t);
     const add = (m: Map<string, number>, k: string, minor: number) => m.set(k, (m.get(k) ?? 0) + minor);
@@ -617,14 +624,17 @@ export class MonthContext {
         const theirs = otherAccount ? this.theirs(line, minor, account, otherAccount) : 0;
         if (theirs) {
           const joint = isJoint(otherAccount) ? otherAccount! : account!;
-          const e = unknown.get(`joint:${joint.id}`) ?? unknown.set(`joint:${joint.id}`, { name: `The other owner’s share of ${joint.name}`, minor: 0, count: 0 }).get(`joint:${joint.id}`)!;
-          e.minor -= theirs;
-          e.count++;
+          add(jointShares, joint.id, -theirs);
         }
         if (other === 'cash' || other === 'cards') continue;
         if (other === 'invested') add(byAccount.invested, otherId!, -(minor - theirs));
         else if (other === 'loans') add(loanParts, otherId!, -(minor - theirs));
-        else {
+        else if (account && isJoint(account)) {
+          // A row on a joint account with no other side: the other owner's payment in or out.
+          const e = jointMoved.get(account.id) ?? jointMoved.set(account.id, { name: account.name, minor: 0, count: 0 }).get(account.id)!;
+          e.minor -= minor;
+          e.count++;
+        } else {
           const name = cleanPayee(t.payee ?? t.description);
           const key = nameKey(name) || name;
           const e = unknown.get(key) ?? unknown.set(key, { name, minor: 0, count: 0 }).get(key)!;
@@ -663,6 +673,9 @@ export class MonthContext {
       .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
     const companyNet = [...company.values()].reduce((s, e) => s + e.minor, 0);
     const loanMinor = sum(loanParts);
+    this.jointSharesCache.set(month, jointShares);
+    const jointNet = new Map<string, number>(jointShares);
+    for (const [id, e] of jointMoved) jointNet.set(id, (jointNet.get(id) ?? 0) + e.minor);
     const items: MonthWhereItem[] = [
       { id: 'cash', label: WHERE_LABELS.cash, amount: fromMinor(sum(byAccount.cash)), parts: parts(byAccount.cash) },
       { id: 'cards', label: WHERE_LABELS.cards, amount: fromMinor(sum(byAccount.cards)), parts: parts(byAccount.cards) },
@@ -673,6 +686,14 @@ export class MonthContext {
         label: loanMinor < 0 ? WHERE_LABELS.loansBack : WHERE_LABELS.loans,
         amount: fromMinor(loanMinor),
         parts: parts(loanParts),
+      },
+      {
+        // Money between you and the joint accounts' other owners, net: their share of what you
+        // paid in or took out, and their own payments in or out.
+        id: 'joint',
+        label: WHERE_LABELS.joint,
+        amount: fromMinor(sum(jointNet)),
+        parts: parts(jointNet),
       },
       {
         id: 'company',

@@ -216,8 +216,10 @@ function Figures({ s, wide = false }: { s: MonthSummary; wide?: boolean }) {
           <tbody>
             {s.whereItWent.items.map((i) => {
               const split = i.id === 'cash' ? cashSplit(i.parts) : undefined;
-              // "Moved between accounts" is one plain row: its parts (who to) are not listed.
-              if (!split) return <WhereRow key={i.id} label={i.label} amount={i.amount} parts={i.id === 'unknown' ? [] : i.parts} />;
+              // "Moved between accounts" and "Settled with the other owner" are plain rows: no parts listed.
+              if (!split) {
+                return <WhereRow key={i.id} label={i.label} amount={i.amount} parts={i.id === 'unknown' || i.id === 'joint' ? [] : i.parts} />;
+              }
               const current = i.parts.filter((p) => p.type === 'current');
               const savings = i.parts.filter((p) => p.type !== 'current');
               // A row only for accounts that moved: £0 between two savings accounts is still said.
