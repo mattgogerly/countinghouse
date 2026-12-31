@@ -128,8 +128,7 @@ const WHERE_LABELS: Record<MonthWhereItem['id'] | 'companyBack' | 'loansBack', s
   loansBack: 'Interest added to loans',
   company: 'Paid for or lent to your company',
   companyBack: 'Paid back by your company',
-  unknown: 'Sent to accounts not tracked',
-  unknownBack: 'Came back from accounts not tracked',
+  unknown: 'Moved between accounts',
   unexplained: 'Not placed (moving between accounts at the month’s end, or rows the app can’t place)',
 };
 
@@ -568,11 +567,8 @@ export class MonthContext {
   /** What moving money between your accounts left with the other owners of joint ones in the month, net, in pence (FORMULAS.md §18, "Worth split"). */
   private withOtherOwners(month: string): number {
     if (![...this.accounts.values()].some(isJoint)) return 0;
-    return this.whereItWent(month)
-      .items.filter((i) => i.id === 'unknown' || i.id === 'unknownBack')
-      .flatMap((i) => i.parts)
-      .filter((p) => p.id.startsWith('joint:'))
-      .reduce((x, p) => x + toMinor(p.amount), 0);
+    const unknown = this.whereItWent(month).items.find((i) => i.id === 'unknown');
+    return (unknown?.parts ?? []).filter((p) => p.id.startsWith('joint:')).reduce((x, p) => x + toMinor(p.amount), 0);
   }
 
   /**
@@ -660,10 +656,11 @@ export class MonthContext {
         })
         .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
     const sum = (m: Map<string, number>) => [...m.values()].reduce((s, v) => s + v, 0);
-    const unknownSent = [...unknown.entries()].filter(([, e]) => e.minor > 0);
-    const unknownBack = [...unknown.entries()].filter(([, e]) => e.minor < 0);
-    const unknownParts = (entries: typeof unknownSent) =>
-      entries.map(([id, e]) => ({ id, name: e.name, amount: fromMinor(e.minor), count: e.count })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+    const unknownNet = [...unknown.values()].reduce((s, e) => s + e.minor, 0);
+    const unknownParts = [...unknown.entries()]
+      .filter(([, e]) => e.minor !== 0)
+      .map(([id, e]) => ({ id, name: e.name, amount: fromMinor(e.minor), count: e.count }))
+      .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
     const companyNet = [...company.values()].reduce((s, e) => s + e.minor, 0);
     const loanMinor = sum(loanParts);
     const items: MonthWhereItem[] = [
@@ -684,9 +681,9 @@ export class MonthContext {
         amount: fromMinor(companyNet),
         parts: [...company.entries()].filter(([, e]) => e.minor !== 0).map(([id, e]) => ({ id, name: e.name, amount: fromMinor(e.minor), count: e.count })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
       },
-      // Sent away and came back are two lines, not one net figure that flips its label.
-      { id: 'unknown', label: WHERE_LABELS.unknown, amount: fromMinor(unknownSent.reduce((s, [, e]) => s + e.minor, 0)), parts: unknownParts(unknownSent) },
-      { id: 'unknownBack', label: WHERE_LABELS.unknownBack, amount: fromMinor(unknownBack.reduce((s, [, e]) => s + e.minor, 0)), parts: unknownParts(unknownBack) },
+      // One line: what moved to or came back from accounts the app doesn't track, net (the parts
+      // are kept in the data but not shown on the row).
+      { id: 'unknown', label: WHERE_LABELS.unknown, amount: fromMinor(unknownNet), parts: unknownParts },
     ];
     const placed = items.reduce((s, i) => s + toMinor(i.amount), 0);
     items.push({ id: 'unexplained', label: WHERE_LABELS.unexplained, amount: fromMinor(total - placed), parts: [] });

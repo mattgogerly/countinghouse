@@ -2376,14 +2376,13 @@ From the rows in the month on your cash accounts (current, savings, Premium Bond
 - **Paid for or lent to your company**: Σ −amount of the rows on your cash accounts and cards
   marked as paid for a company of yours or a loan with it (§14), by company. When it paid back more
   than you paid or lent (a net below nothing), the line reads **Paid back by your company**.
-- **Sent to accounts not tracked** (`unknown`) and **Came back from accounts not tracked**
-  (`unknownBack`): each part of a row that is not income or spending and has no other side among
-  your accounts, by payee (your own Revolut, a transfer to yourself) — a part sent away is in the
-  first line, a part come back in the second, so the two lines never flip on the month's net. A
-  transfer between two of your accounts that you own different shares of (into a joint account, a
-  joint investment account or a joint mortgage, or out of one) is here for the part that became,
-  or was, the other owner's (§2, "Joint accounts"), as "The other owner's share of …"; the item
-  for the other account has your share.
+- **Moved between accounts** (`unknown`): each part of a row that is not income or spending and
+  has no other side among your accounts — sent away or come back, netted into one figure (the
+  row is shown without its parts; they are in `parts`, by payee — your own Revolut, a transfer to
+  yourself). A transfer between two of your accounts that you own different shares of (into a
+  joint account, a joint investment account or a joint mortgage, or out of one) is here for the
+  part that became, or was, the other owner's (§2, "Joint accounts"), as "The other owner's share
+  of …"; the item for the other account has your share.
 - **Not placed**: what is left: a transfer between your accounts whose other side falls in the next
   month, or a row the app cannot place. Shown so the items always add up.
 

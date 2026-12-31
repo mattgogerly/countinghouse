@@ -647,14 +647,13 @@ describe('what a share changes, and what it does not', () => {
       await s.addTransactions([tx(from.id, '2026-07-10', -1000, { category, counterpartyAccountId: to.id, transferGroup: 'tg_1' }), tx(to.id, '2026-07-10', 1000, { category: to.type === 'mortgage' ? category : 'contribution', counterpartyAccountId: from.id, transferGroup: 'tg_1' })], 'test');
       const m = new Analytics(s).month('2026-07');
       const { other, otherOwners } = m.worth.split;
-      const theirs = m.whereItWent.items.filter((i) => i.id === 'unknown' || i.id === 'unknownBack').flatMap((i) => i.parts)[0];
-      return { items: Object.fromEntries(m.whereItWent.items.map((i) => [i.id, i.amount])), theirs, other, otherOwners, change: m.worth.change };
+      return { items: Object.fromEntries(m.whereItWent.items.map((i) => [i.id, i.amount])), theirs: m.whereItWent.items.find((i) => i.id === 'unknown')?.parts[0], other, otherOwners, change: m.worth.change };
     };
     const [half, mine] = [{ ownershipShare: 0.5 }, acct('mine', 'current')];
     expect(await move(mine, acct('broker', 'gia', half), 'investment-transfer')).toEqual({ items: { cash: -1000, invested: 500, unknown: 500 }, theirs: { id: 'joint:broker', name: 'The other owner’s share of broker', amount: 500, count: 1 }, other: -500, otherOwners: -500, change: -500 });
     expect(await move(mine, acct('home', 'mortgage', half), 'loan-repayment')).toMatchObject({ items: { cash: -1000, loans: 500, unknown: 500 }, theirs: { id: 'joint:home' }, other: -500, otherOwners: -500, change: -500 });
     // Out of a joint account into one of yours: half of what arrives is from its other owner.
-    expect(await move(acct('ours', 'current', half), acct('isa', 'stocks_isa'), 'investment-transfer')).toMatchObject({ items: { cash: -500, invested: 1000, unknownBack: -500 }, theirs: { id: 'joint:ours', amount: -500 }, other: 500, otherOwners: 500, change: 500 });
+    expect(await move(acct('ours', 'current', half), acct('isa', 'stocks_isa'), 'investment-transfer')).toMatchObject({ items: { cash: -500, invested: 1000, unknown: -500 }, theirs: { id: 'joint:ours', amount: -500 }, other: 500, otherOwners: 500, change: 500 });
     // Between two accounts of yours, none.
     const own = await move(mine, acct('broker', 'gia'), 'investment-transfer');
     expect(own).toMatchObject({ items: { cash: -1000, invested: 1000 }, change: 0 });

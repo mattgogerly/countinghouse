@@ -187,15 +187,14 @@ describe('a month’s figures', () => {
     );
     const w = new Analytics(store).month('2026-08').whereItWent;
     const item = (id: string) => w.items.find((i) => i.id === id);
-    expect(item('unknown')).toMatchObject({ label: 'Sent to accounts not tracked', amount: 250, parts: [{ name: 'Example Broker', amount: 250, count: 1 }] });
-    expect(item('unknownBack')).toBeUndefined();
+    expect(item('unknown')).toMatchObject({ label: 'Moved between accounts', amount: 250, parts: [{ name: 'Example Broker', amount: 250, count: 1 }] });
     expect(item('invested')).toMatchObject({ amount: 300, parts: [{ id: 'isa', amount: 300 }] });
     expect(item('cards')!.amount).toBe(20);
     expect(item('unexplained')).toBeUndefined();
     expect(w.items.reduce((s, i) => s + toMinor(i.amount), 0)).toBe(toMinor(w.total));
   });
 
-  it('where it went splits money sent to and come back from accounts not tracked, rather than one net line', async () => {
+  it('where it went nets money sent to and come back from accounts not tracked in one line', async () => {
     await months();
     await store.addTransactions(
       [
@@ -205,8 +204,7 @@ describe('a month’s figures', () => {
       't',
     );
     const w = new Analytics(store).month('2026-08').whereItWent;
-    expect(w.items.find((i) => i.id === 'unknown')).toMatchObject({ label: 'Sent to accounts not tracked', amount: 150, parts: [{ name: 'To Example Exchange', amount: 150, count: 1 }] });
-    expect(w.items.find((i) => i.id === 'unknownBack')).toMatchObject({ label: 'Came back from accounts not tracked', amount: -400, parts: [{ name: 'Example Exchange Withdrawal', amount: -400, count: 1 }] });
+    expect(w.items.find((i) => i.id === 'unknown')).toMatchObject({ label: 'Moved between accounts', amount: -250 });
     expect(w.items.reduce((s, i) => s + toMinor(i.amount), 0)).toBe(toMinor(w.total));
   });
 
