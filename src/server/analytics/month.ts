@@ -120,15 +120,16 @@ function placeOf(a: Account | undefined): Place | undefined {
   return 'other';
 }
 
-const WHERE_LABELS: Record<MonthWhereItem['id'] | 'unknownBack' | 'companyBack', string> = {
+const WHERE_LABELS: Record<MonthWhereItem['id'] | 'companyBack' | 'loansBack', string> = {
   cash: 'Kept in current accounts and savings',
   cards: 'Paid off credit cards',
   invested: 'Put into ISAs, pensions and investments',
   loans: 'Paid off loans',
+  loansBack: 'Interest added to loans',
   company: 'Paid for or lent to your company',
   companyBack: 'Paid back by your company',
-  unknown: 'Sent to accounts the app doesn’t know',
-  unknownBack: 'Came back from accounts the app doesn’t know',
+  unknown: 'Sent to accounts not tracked',
+  unknownBack: 'Came back from accounts not tracked',
   unexplained: 'Not placed (moving between accounts at the month’s end, or rows the app can’t place)',
 };
 
@@ -567,8 +568,11 @@ export class MonthContext {
   /** What moving money between your accounts left with the other owners of joint ones in the month, net, in pence (FORMULAS.md §18, "Worth split"). */
   private withOtherOwners(month: string): number {
     if (![...this.accounts.values()].some(isJoint)) return 0;
-    const unknown = this.whereItWent(month).items.find((i) => i.id === 'unknown');
-    return (unknown?.parts ?? []).filter((p) => p.id.startsWith('joint:')).reduce((x, p) => x + toMinor(p.amount), 0);
+    return this.whereItWent(month)
+      .items.filter((i) => i.id === 'unknown' || i.id === 'unknownBack')
+      .flatMap((i) => i.parts)
+      .filter((p) => p.id.startsWith('joint:'))
+      .reduce((x, p) => x + toMinor(p.amount), 0);
   }
 
   /**
@@ -586,7 +590,7 @@ export class MonthContext {
     const byAccount = { cash: new Map<string, number>(), cards: new Map<string, number>(), invested: new Map<string, number>() };
     const unknown = new Map<string, { name: string; minor: number; count: number }>();
     const company = new Map<string, { name: string; minor: number; count: number }>();
-    let toLoans = 0;
+    const loanParts = new Map<string, number>();
     const pairs = new Map<string, Transaction[]>();
     for (const t of store.transactions()) if (t.transferGroup && t.date >= addDays(from, -10) && t.date <= addDays(to, 10)) (pairs.get(t.transferGroup) ?? pairs.set(t.transferGroup, []).get(t.transferGroup)!).push(t);
     const add = (m: Map<string, number>, k: string, minor: number) => m.set(k, (m.get(k) ?? 0) + minor);
@@ -623,7 +627,7 @@ export class MonthContext {
         }
         if (other === 'cash' || other === 'cards') continue;
         if (other === 'invested') add(byAccount.invested, otherId!, -(minor - theirs));
-        else if (other === 'loans') toLoans += minor - theirs;
+        else if (other === 'loans') add(loanParts, otherId!, -(minor - theirs));
         else {
           const name = cleanPayee(t.payee ?? t.description);
           const key = nameKey(name) || name;
@@ -634,12 +638,15 @@ export class MonthContext {
       }
     }
     // Income and spending on your other accounts: interest kept in a cash ISA, tuition a loan paid.
-    let loanFlows = 0;
     for (const f of flows(store, from, to)) {
       const place = placeOf(this.accounts.get(f.t.accountId));
       const net = f.cls === 'income' ? f.minor : -f.minor;
-      if (place === 'loans') loanFlows += net;
+      if (place === 'loans') add(loanParts, f.t.accountId, net);
       else if (place === 'invested' || place === 'other') add(byAccount.invested, f.t.accountId, net);
+    }
+    // What the loans lent you this month went onto their own account's part.
+    for (const t of this.borrowedIn(from, to)) {
+      add(loanParts, this.loans.has(t.accountId) ? t.accountId : t.counterpartyAccountId!, Math.abs(this.borrowed(t)));
     }
     const borrowed = lines.moneyIn.borrowed;
     const total = lines.net + borrowed;
@@ -653,13 +660,23 @@ export class MonthContext {
         })
         .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
     const sum = (m: Map<string, number>) => [...m.values()].reduce((s, v) => s + v, 0);
-    const unknownNet = [...unknown.values()].reduce((s, e) => s + e.minor, 0);
+    const unknownSent = [...unknown.entries()].filter(([, e]) => e.minor > 0);
+    const unknownBack = [...unknown.entries()].filter(([, e]) => e.minor < 0);
+    const unknownParts = (entries: typeof unknownSent) =>
+      entries.map(([id, e]) => ({ id, name: e.name, amount: fromMinor(e.minor), count: e.count })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
     const companyNet = [...company.values()].reduce((s, e) => s + e.minor, 0);
+    const loanMinor = sum(loanParts);
     const items: MonthWhereItem[] = [
       { id: 'cash', label: WHERE_LABELS.cash, amount: fromMinor(sum(byAccount.cash)), parts: parts(byAccount.cash) },
       { id: 'cards', label: WHERE_LABELS.cards, amount: fromMinor(sum(byAccount.cards)), parts: parts(byAccount.cards) },
       { id: 'invested', label: WHERE_LABELS.invested, amount: fromMinor(sum(byAccount.invested)), parts: parts(byAccount.invested) },
-      { id: 'loans', label: WHERE_LABELS.loans, amount: fromMinor(borrowed - toLoans + loanFlows), parts: [] },
+      {
+        id: 'loans',
+        // Below nothing (interest more than was repaid): reads as interest added to the loans.
+        label: loanMinor < 0 ? WHERE_LABELS.loansBack : WHERE_LABELS.loans,
+        amount: fromMinor(loanMinor),
+        parts: parts(loanParts),
+      },
       {
         id: 'company',
         // Net money back from it (it repaid more than you lent this month) reads as such.
@@ -667,13 +684,9 @@ export class MonthContext {
         amount: fromMinor(companyNet),
         parts: [...company.entries()].filter(([, e]) => e.minor !== 0).map(([id, e]) => ({ id, name: e.name, amount: fromMinor(e.minor), count: e.count })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
       },
-      {
-        id: 'unknown',
-        // Net money back from them (a withdrawal from an exchange) reads as such, not as "sent".
-        label: unknownNet < 0 ? WHERE_LABELS.unknownBack : WHERE_LABELS.unknown,
-        amount: fromMinor(unknownNet),
-        parts: [...unknown.entries()].filter(([, e]) => e.minor !== 0).map(([id, e]) => ({ id, name: e.name, amount: fromMinor(e.minor), count: e.count })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
-      },
+      // Sent away and came back are two lines, not one net figure that flips its label.
+      { id: 'unknown', label: WHERE_LABELS.unknown, amount: fromMinor(unknownSent.reduce((s, [, e]) => s + e.minor, 0)), parts: unknownParts(unknownSent) },
+      { id: 'unknownBack', label: WHERE_LABELS.unknownBack, amount: fromMinor(unknownBack.reduce((s, [, e]) => s + e.minor, 0)), parts: unknownParts(unknownBack) },
     ];
     const placed = items.reduce((s, i) => s + toMinor(i.amount), 0);
     items.push({ id: 'unexplained', label: WHERE_LABELS.unexplained, amount: fromMinor(total - placed), parts: [] });
