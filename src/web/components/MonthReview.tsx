@@ -9,7 +9,6 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { ActionsResponse, ActionView, CoverageResponse, MonthCategory, MonthLine, MonthSummary, MonthWhereItem } from '../../shared/api';
 import { formatDate, formatMonth } from '../../shared/dates';
-import { fromMinor, toMinor } from '../../shared/money';
 import type { Insight } from '../../shared/schema';
 import { api, useApi, useApiMutation } from '../lib/api';
 import { usePublicDemo } from '../lib/data';
@@ -137,22 +136,6 @@ function against(c: MonthCategory): string | undefined {
   return undefined;
 }
 
-/**
- * "Kept in current accounts and savings" is one line; what stayed in current accounts and what moved to
- * savings are two different things. Parts carry their account's type: current accounts are cash kept,
- * everything else in the line (savings, premium bonds) is savings. Undefined when no part has a type.
- */
-function cashSplit(parts: MonthWhereItem['parts']): { current: number; savings: number } | undefined {
-  if (!parts.some((p) => p.type)) return undefined;
-  let current = 0;
-  let savings = 0;
-  for (const p of parts) {
-    if (p.type === 'current') current += toMinor(p.amount);
-    else savings += toMinor(p.amount);
-  }
-  return { current: fromMinor(current), savings: fromMinor(savings) };
-}
-
 /** One row of "Where it went": its label, the first four parts (then "and N more"), and its amount. */
 function WhereRow({ label, amount, parts }: { label: string; amount: number; parts: MonthWhereItem['parts'] }) {
   return (
@@ -216,19 +199,9 @@ function Figures({ s, wide = false }: { s: MonthSummary; wide?: boolean }) {
         <h3 className="mb-1 text-[13px] font-semibold text-ink">Where it went</h3>
         <table className={tableClasses.table}>
           <tbody>
-            {s.whereItWent.items.map((i) => {
-              const split = i.id === 'cash' ? cashSplit(i.parts) : undefined;
-              if (!split) return <WhereRow key={i.id} label={i.label} amount={i.amount} parts={i.parts} />;
-              const current = i.parts.filter((p) => p.type === 'current');
-              const savings = i.parts.filter((p) => p.type !== 'current');
-              // A row only for accounts that moved: £0 between two savings accounts is still said.
-              return (
-                <Fragment key={i.id}>
-                  {current.length > 0 && <WhereRow label={split.current < 0 ? 'Taken from cash' : 'Kept as cash'} amount={split.current} parts={current} />}
-                  {savings.length > 0 && <WhereRow label={split.savings < 0 ? 'Taken from savings' : 'Added to savings'} amount={split.savings} parts={savings} />}
-                </Fragment>
-              );
-            })}
+            {s.whereItWent.items.map((i) => (
+              <WhereRow key={i.id} label={i.label} amount={i.amount} parts={i.id === 'cash' ? [] : i.parts} />
+            ))}
             <tr>
               <td className={cn(tableClasses.td, 'font-medium')}>{s.moneyIn.borrowed ? 'Left over, and borrowed' : 'Left over'}</td>
               <td className={cn(tableClasses.td, tableClasses.num, 'font-medium')}>

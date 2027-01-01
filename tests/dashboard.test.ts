@@ -58,7 +58,7 @@ describe('the month card', () => {
     expect(card()).not.toContain('exchange rate for USD');
   });
 
-  it('splits what was kept in current accounts from what went to savings, a row each, four parts each', async () => {
+  it('shows what was left in current accounts and savings as one figure, with no accounts listed', async () => {
     const savers = ['saver1', 'saver2', 'saver3', 'saver4', 'saver5'].map(
       (id): Account => ({ id, name: id, type: 'savings', currency: 'GBP', status: 'open', aliases: [], includeInNetWorth: true, createdAt: stamp, updatedAt: stamp }),
     );
@@ -80,11 +80,11 @@ describe('the month card', () => {
     ];
     await store.addTransactions([tx(1, 'bank', '2026-05-10', 2000, 'EXAMPLE SALARY', { category: 'salary', categorisedBy: 'user' }), ...[100, 200, 300, 400, 500].flatMap(transfer)], 't');
     const html = card();
-    // Each row whole: its label, its parts, then its own total. Cash has its one part and £500 (salary less the
-    // five transfers); savings lists its largest four, counts the fifth, and has £1,500.
-    const from = html.indexOf('Added to savings');
-    expect(html.slice(html.indexOf('Kept as cash'), from)).toBe('Kept as cashbank £500£500');
-    expect(html.slice(from, html.indexOf('Left over', from))).toBe('Added to savingssaver5 +£500 · saver4 +£400 · saver3 +£300 · saver2 +£200 · and 1 more£1,500');
+    // One row, one figure (£2,000: the salary, the transfers staying in cash), no accounts named.
+    const from = html.indexOf('Kept in current accounts and savings');
+    expect(html.slice(from, html.indexOf('Left over', from))).toBe('Kept in current accounts and savings£2,000');
+    expect(html).not.toContain('Kept as cash');
+    expect(html).not.toContain('Added to savings');
     expect(html).not.toContain('saver1');
   });
 
@@ -111,27 +111,23 @@ describe('the month card', () => {
     return html.slice(html.indexOf('Where it went'), html.indexOf('Spending by category'));
   };
 
-  it('leaves out the row of a kind of account that nothing moved on', async () => {
-    expect(await whereItWent([['bank', 2000]])).toBe('Where it wentKept as cashbank £2,000£2,000Left over£2,000');
+  it('shows one figure for cash kept, no accounts named', async () => {
+    expect(await whereItWent([['bank', 2000]])).toBe('Where it wentKept in current accounts and savings£2,000Left over£2,000');
   });
 
-  it('leaves out cash kept when only savings moved', async () => {
-    expect(await whereItWent([['saver1', 12]])).toBe('Where it wentAdded to savingssaver1 £12£12Left over£12');
-  });
-
-  it('says money was taken from savings, still negative so the rows add up', async () => {
+  it('nets money moved to and from savings into that one cash figure', async () => {
     const rows = await whereItWent([['bank', 1000], ['saver1', -500, 'tg_1'], ['bank', 500, 'tg_1']]);
-    expect(rows).toBe('Where it wentKept as cashbank £1,500£1,500Taken from savingssaver1 -£500-£500Left over£1,000');
+    expect(rows).toBe('Where it wentKept in current accounts and savings£1,000Left over£1,000');
   });
 
-  it('says money was taken from cash when current accounts went down, still negative so the rows add up', async () => {
+  it('nets a fall in current accounts against savings in the same figure', async () => {
     const rows = await whereItWent([['bank', 1000], ['bank', -1500, 'tg_1'], ['saver1', 1500, 'tg_1']]);
-    expect(rows).toBe('Where it wentTaken from cashbank -£500-£500Added to savingssaver1 £1,500£1,500Left over£1,000');
+    expect(rows).toBe('Where it wentKept in current accounts and savings£1,000Left over£1,000');
   });
 
-  it('keeps the savings row at £0 when money only moved between savings accounts', async () => {
+  it('keeps the one cash row when money only moved between savings accounts', async () => {
     const rows = await whereItWent([['bank', 1000], ['saver1', -300, 'tg_1'], ['saver2', 300, 'tg_1']]);
-    expect(rows).toBe('Where it wentKept as cashbank £1,000£1,000Added to savingssaver1 -£300 · saver2 +£300£0Left over£1,000');
+    expect(rows).toBe('Where it wentKept in current accounts and savings£1,000Left over£1,000');
   });
 });
 
