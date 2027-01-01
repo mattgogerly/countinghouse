@@ -4702,3 +4702,11 @@ and confirming those added a line to Confirmed: nothing missing every month.
 - Considered: making every pot a `spaces` entry on its parent, as Starling's Spaces are counted in
   the statement balance. Monzo's statement balance leaves pot money out, so a pot's rows must move
   its own balance; a space's do not.
+
+## 2027-01-01: Cash savings get a row of their own in "Where it went"
+
+"Kept in current accounts and savings" hid what went to savings: one line and one figure for two
+different things. The month review splits it again by the account type each part carries: **Kept as
+cash** (or **Taken from cash**) stays one figure with no accounts named, and **Added to cash
+savings** (or **Removed from cash savings**) is a row of its own, every account on a line and none
+cut short. The other rows list every part on its own line too — no "and N more".

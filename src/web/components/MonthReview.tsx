@@ -10,6 +10,7 @@ import { Link, useSearchParams } from 'react-router';
 import type { ActionsResponse, ActionView, CoverageResponse, MonthCategory, MonthLine, MonthSummary, MonthWhereItem } from '../../shared/api';
 import { formatDate, formatMonth } from '../../shared/dates';
 import type { Insight } from '../../shared/schema';
+import { fromMinor, toMinor } from '../../shared/money';
 import { api, useApi, useApiMutation } from '../lib/api';
 import { usePublicDemo } from '../lib/data';
 import { cn, money, pct, plural } from '../lib/format';
@@ -136,7 +137,7 @@ function against(c: MonthCategory): string | undefined {
   return undefined;
 }
 
-/** One row of "Where it went": its label, the first four parts (then "and N more"), and its amount. */
+/** One row of "Where it went": its label, every part on its own line, and its amount. */
 function WhereRow({ label, amount, parts }: { label: string; amount: number; parts: MonthWhereItem['parts'] }) {
   return (
     <tr>
@@ -144,13 +145,11 @@ function WhereRow({ label, amount, parts }: { label: string; amount: number; par
         {label}
         {parts.length > 0 && (
           <div className="text-xs text-ink-3">
-            {parts.slice(0, 4).map((p, n) => (
-              <Fragment key={p.id}>
-                {n > 0 && ' · '}
+            {parts.map((p) => (
+              <div key={p.id}>
                 {p.name} <Money value={p.amount} decimals={0} sign={parts.length > 1} />
-              </Fragment>
+              </div>
             ))}
-            {parts.length > 4 && ` · and ${parts.length - 4} more`}
           </div>
         )}
       </td>
@@ -199,9 +198,26 @@ function Figures({ s, wide = false }: { s: MonthSummary; wide?: boolean }) {
         <h3 className="mb-1 text-[13px] font-semibold text-ink">Where it went</h3>
         <table className={tableClasses.table}>
           <tbody>
-            {s.whereItWent.items.map((i) => (
-              <WhereRow key={i.id} label={i.label} amount={i.amount} parts={i.id === 'cash' ? [] : i.parts} />
-            ))}
+            {s.whereItWent.items.map((i) => {
+              // "Kept in current accounts and savings" covers both: the review gives what stayed in
+              // current accounts a row (one figure, no accounts) and what was added to — or removed
+              // from — cash savings a row of its own, every account on its own line. Parts carry
+              // their account's type: current accounts are cash kept, everything else is savings.
+              if (i.id !== 'cash' || !i.parts.some((p) => p.type)) {
+                return <WhereRow key={i.id} label={i.label} amount={i.amount} parts={i.id === 'cash' ? [] : i.parts} />;
+              }
+              const current = i.parts.filter((p) => p.type === 'current');
+              const savings = i.parts.filter((p) => p.type !== 'current');
+              const inMinor = (parts: MonthWhereItem['parts']) => parts.reduce((n, p) => n + toMinor(p.amount), 0);
+              const cash = fromMinor(inMinor(current));
+              const saved = fromMinor(inMinor(savings));
+              return (
+                <Fragment key={i.id}>
+                  {current.length > 0 && <WhereRow label={cash < 0 ? 'Taken from cash' : 'Kept as cash'} amount={cash} parts={[]} />}
+                  {savings.length > 0 && <WhereRow label={saved < 0 ? 'Removed from cash savings' : 'Added to cash savings'} amount={saved} parts={savings} />}
+                </Fragment>
+              );
+            })}
             <tr>
               <td className={cn(tableClasses.td, 'font-medium')}>{s.moneyIn.borrowed ? 'Left over, and borrowed' : 'Left over'}</td>
               <td className={cn(tableClasses.td, tableClasses.num, 'font-medium')}>

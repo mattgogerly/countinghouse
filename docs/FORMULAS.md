@@ -2363,10 +2363,10 @@ review use "Where it went".)
 From the rows in the month on your cash accounts (current, savings, Premium Bonds) and cards:
 
 - **Kept in current accounts and savings**: Σ rows on them, by account. Each account part names the
-  account's type (`type`), so the month review gives **Kept as cash** and **Added to savings** a
-  row each. A row with no account that moved is left out. When a row's total is below nothing it
-  reads **Taken from cash** or **Taken from savings**, still negative, so the rows add up to the
-  same total.
+  account's type (`type`), so the month review gives **Kept as cash** (one figure, no accounts
+  named) and **Added to cash savings** (every account on its own line) a row each. A row with no
+  account that moved is left out. When a row's total is below nothing it reads **Taken from cash**
+  or **Removed from cash savings**, still negative, so the rows add up to the same total.
 - **Paid off credit cards**: Σ rows on them (repayments less what was spent on them), by card.
 - **Put into ISAs, pensions and investments**: each part of a row that is not income or spending
   (§14) whose other side is such an account, by account; plus income and spending on those
