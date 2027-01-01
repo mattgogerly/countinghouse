@@ -58,7 +58,7 @@ describe('the month card', () => {
     expect(card()).not.toContain('exchange rate for USD');
   });
 
-  it('splits cash into what stayed in current accounts and what went to savings, every saver on its own line', async () => {
+  it('shows what was left in current accounts and savings as one figure, labelled as added to cash savings', async () => {
     const savers = ['saver1', 'saver2', 'saver3', 'saver4', 'saver5'].map(
       (id): Account => ({ id, name: id, type: 'savings', currency: 'GBP', status: 'open', aliases: [], includeInNetWorth: true, createdAt: stamp, updatedAt: stamp }),
     );
@@ -80,13 +80,11 @@ describe('the month card', () => {
     ];
     await store.addTransactions([tx(1, 'bank', '2026-05-10', 2000, 'EXAMPLE SALARY', { category: 'salary', categorisedBy: 'user' }), ...[100, 200, 300, 400, 500].flatMap(transfer)], 't');
     const html = card();
-    // Two rows: £500 stayed in current accounts (one figure, no accounts named), £1,500 was added to
-    // cash savings, each saver on a line of its own and none cut short.
-    const from = html.indexOf('Kept as cash');
-    expect(html.slice(from, html.indexOf('Left over', from))).toBe(
-      'Kept as cash£500Added to cash savingssaver5 +£500saver4 +£400saver3 +£300saver2 +£200saver1 +£100£1,500',
-    );
-    expect(html.slice(html.indexOf('Kept as cash'), html.indexOf('Added to cash savings'))).not.toContain('bank');
+    // One row, one figure (£2,000: the salary, the transfers staying in cash), no accounts named.
+    const from = html.indexOf('Added to cash savings');
+    expect(html.slice(from, html.indexOf('Left over', from))).toBe('Added to cash savings£2,000');
+    expect(html).not.toContain('Kept as cash');
+    expect(html).not.toContain('saver1');
   });
 
   /** "Where it went" for May, from rows of [account, amount]; the two sides of a transfer share a group. */
@@ -113,22 +111,26 @@ describe('the month card', () => {
   };
 
   it('shows cash kept as one figure, no accounts named', async () => {
-    expect(await whereItWent([['bank', 2000]])).toBe('Where it wentKept as cash£2,000Left over£2,000');
+    expect(await whereItWent([['bank', 2000]])).toBe('Where it wentAdded to cash savings£2,000Left over£2,000');
   });
 
-  it('gives money taken out of savings a row of its own', async () => {
+  it('nets money moved to and from savings in that one cash figure', async () => {
     const rows = await whereItWent([['bank', 1000], ['saver1', -500, 'tg_1'], ['bank', 500, 'tg_1']]);
-    expect(rows).toBe('Where it wentKept as cash£1,500Removed from cash savingssaver1 -£500-£500Left over£1,000');
+    expect(rows).toBe('Where it wentAdded to cash savings£1,000Left over£1,000');
   });
 
-  it('gives money added to savings a row of its own when current accounts fell', async () => {
+  it('nets a fall in current accounts against savings in the same figure', async () => {
     const rows = await whereItWent([['bank', 1000], ['bank', -1500, 'tg_1'], ['saver1', 1500, 'tg_1']]);
-    expect(rows).toBe('Where it wentTaken from cash-£500Added to cash savingssaver1 £1,500£1,500Left over£1,000');
+    expect(rows).toBe('Where it wentAdded to cash savings£1,000Left over£1,000');
   });
 
-  it('keeps both rows when money only moved between savings accounts', async () => {
+  it('keeps the one cash row when money only moved between savings accounts', async () => {
     const rows = await whereItWent([['bank', 1000], ['saver1', -300, 'tg_1'], ['saver2', 300, 'tg_1']]);
-    expect(rows).toBe('Where it wentKept as cash£1,000Added to cash savingssaver1 -£300saver2 +£300£0Left over£1,000');
+    expect(rows).toBe('Where it wentAdded to cash savings£1,000Left over£1,000');
+  });
+
+  it('reads removed from cash savings when the cash figure is below nothing', async () => {
+    expect(await whereItWent([['bank', -500]])).toBe('Where it wentRemoved from cash savings-£500Left over-£500');
   });
 });
 

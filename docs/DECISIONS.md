@@ -4703,10 +4703,9 @@ and confirming those added a line to Confirmed: nothing missing every month.
   the statement balance. Monzo's statement balance leaves pot money out, so a pot's rows must move
   its own balance; a space's do not.
 
-## 2027-01-01: Cash savings get a row of their own in "Where it went"
+## 2027-01-01: "Where it went" calls the cash line what it did, and lists every part
 
-"Kept in current accounts and savings" hid what went to savings: one line and one figure for two
-different things. The month review splits it again by the account type each part carries: **Kept as
-cash** (or **Taken from cash**) stays one figure with no accounts named, and **Added to cash
-savings** (or **Removed from cash savings**) is a row of its own, every account on a line and none
-cut short. The other rows list every part on its own line too — no "and N more".
+"Kept in current accounts and savings" — one row, one figure, no accounts named — now reads **Added
+to cash savings**, or **Removed from cash savings** when the figure is below nothing. Splitting it
+into Kept as cash and Added to cash savings was tried and dropped: the owner wanted the one row.
+Every row now lists all its parts, one on each line — the "first 4 … and N more" cut is gone.

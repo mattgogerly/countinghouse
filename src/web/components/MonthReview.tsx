@@ -5,12 +5,11 @@
 // review before's lines to watch turned out.
 
 import { ArrowRight, Bot, Calculator, CalendarClock, Check, CircleHelp, ListChecks, ThumbsDown, ThumbsUp, TriangleAlert, Undo2, X } from 'lucide-react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { ActionsResponse, ActionView, CoverageResponse, MonthCategory, MonthLine, MonthSummary, MonthWhereItem } from '../../shared/api';
 import { formatDate, formatMonth } from '../../shared/dates';
 import type { Insight } from '../../shared/schema';
-import { fromMinor, toMinor } from '../../shared/money';
 import { api, useApi, useApiMutation } from '../lib/api';
 import { usePublicDemo } from '../lib/data';
 import { cn, money, pct, plural } from '../lib/format';
@@ -198,26 +197,14 @@ function Figures({ s, wide = false }: { s: MonthSummary; wide?: boolean }) {
         <h3 className="mb-1 text-[13px] font-semibold text-ink">Where it went</h3>
         <table className={tableClasses.table}>
           <tbody>
-            {s.whereItWent.items.map((i) => {
-              // "Kept in current accounts and savings" covers both: the review gives what stayed in
-              // current accounts a row (one figure, no accounts) and what was added to — or removed
-              // from — cash savings a row of its own, every account on its own line. Parts carry
-              // their account's type: current accounts are cash kept, everything else is savings.
-              if (i.id !== 'cash' || !i.parts.some((p) => p.type)) {
-                return <WhereRow key={i.id} label={i.label} amount={i.amount} parts={i.id === 'cash' ? [] : i.parts} />;
-              }
-              const current = i.parts.filter((p) => p.type === 'current');
-              const savings = i.parts.filter((p) => p.type !== 'current');
-              const inMinor = (parts: MonthWhereItem['parts']) => parts.reduce((n, p) => n + toMinor(p.amount), 0);
-              const cash = fromMinor(inMinor(current));
-              const saved = fromMinor(inMinor(savings));
-              return (
-                <Fragment key={i.id}>
-                  {current.length > 0 && <WhereRow label={cash < 0 ? 'Taken from cash' : 'Kept as cash'} amount={cash} parts={[]} />}
-                  {savings.length > 0 && <WhereRow label={saved < 0 ? 'Removed from cash savings' : 'Added to cash savings'} amount={saved} parts={savings} />}
-                </Fragment>
-              );
-            })}
+            {s.whereItWent.items.map((i) => (
+              <WhereRow
+                key={i.id}
+                label={i.id === 'cash' ? (i.amount < 0 ? 'Removed from cash savings' : 'Added to cash savings') : i.label}
+                amount={i.amount}
+                parts={i.id === 'cash' ? [] : i.parts}
+              />
+            ))}
             <tr>
               <td className={cn(tableClasses.td, 'font-medium')}>{s.moneyIn.borrowed ? 'Left over, and borrowed' : 'Left over'}</td>
               <td className={cn(tableClasses.td, tableClasses.num, 'font-medium')}>
