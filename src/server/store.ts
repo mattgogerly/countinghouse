@@ -1711,6 +1711,7 @@ export class Store extends EventEmitter {
       const naming = [
         ...recordsNaming(this.state, new Set([accountId]), { all: true }).map((n) => n.what),
         ...this.state.accounts.filter((a) => a.id !== accountId && a.continues?.accountId === accountId).map((a) => `${a.name} (continuation account)`),
+        ...this.state.accounts.filter((a) => a.id !== accountId && a.potOf === accountId).map((a) => `${a.name} (pot inside it)`),
         ...this.state.companies.filter((c) => c.accountId === accountId).map((c) => `${c.name} (your shares in it)`),
       ];
       if (naming.length) throw new StoreError(`${this.account(accountId)?.name ?? accountId} cannot be deleted while ${listNaming(naming)}`, 409);

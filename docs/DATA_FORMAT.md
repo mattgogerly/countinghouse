@@ -73,6 +73,7 @@ data/
 | `last4` | digits? | last 2–6 digits of the account/card number, never more |
 | `aliases` | string[] | other names it appears under in payment descriptions, as whole words, with or without their accents (links transfers) |
 | `spaces` | string[]? | Spaces (or pots) inside it whose money its statements count in the balance: moves to and from them are left out of imports ([INGESTION.md](INGESTION.md), "Moves inside an account") |
+| `potOf` | slug? | the account this one is a pot of (a Monzo pot inside its current account): part of that account, its own balance from its own rows, and its days covered by the parent's statements too ([FORMULAS.md](FORMULAS.md) §3). One level: a pot cannot hold a pot |
 | `balanceMode` | `ledger` \| `market`? | overrides the type default (see ARCHITECTURE.md) |
 | `includeInNetWorth` | boolean | the estate value includes it |
 | `flexibleIsa`, `interestRate`, `maturesOn`, `pension{employer,method,payableAge,revaluation,increases}`, `notes`, `attributes` | optional | `pension.payableAge`: the age a final-salary pension's scheme pays it from, a whole number from 50 to 100. Absent: not said, and Planning starts it at your retirement age. `pension.revaluation` and `pension.increases`: how it rises until it is paid, and once it is. Each is `{rule: "inflation"}`, `{rule: "inflation_capped", cap, floor?}` or `{rule: "fixed", rate}`, with yearly rates as decimals from 0 to 0.2 (0.025 is 2.5%) and `floor` no more than `cap`; a field its rule does not have is refused. Absent: not said, and Planning has it match inflation |

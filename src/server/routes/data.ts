@@ -101,6 +101,8 @@ const NewAccountBody = z.object({
   includeInNetWorth: z.boolean().optional(),
   aliases: z.array(z.string().max(80)).max(20).optional(),
   spaces: z.array(z.string().min(1).max(80)).max(30).optional(),
+  /** The account this one is a pot of (a Monzo-style pot inside its current account). */
+  potOf: SlugSchema.optional(),
   notes: z.string().max(2000).optional(),
   pension: PensionDetailsSchema.optional(),
   flexibleIsa: z.boolean().optional(),
@@ -136,6 +138,8 @@ const AccountPatch = NewAccountBody.omit({ id: true, balance: true, balanceDate:
       .nullable(),
     /** The account it carries on from, and from which day (a product change under one number); null unlinks it. */
     continues: z.object({ accountId: SlugSchema, from: ISODateSchema }).optional().nullable(),
+    /** The parent a pot sits in; null takes it out. */
+    potOf: SlugSchema.optional().nullable(),
     /** null: yours again, not a company's. */
     companyId: SlugSchema.optional().nullable(),
     /** null, or 1: all yours again. */
@@ -258,6 +262,24 @@ function applyNulls<T extends Record<string, unknown>>(patch: T): Record<string,
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) out[k] = v === null ? undefined : v;
   return out;
+}
+
+/**
+ * A pot is held inside another of your accounts — one level only, and never inside a pot (a
+ * Monzo-style pot is a subset of its current account; analytics/coverage.ts).
+ */
+function checkPotOf(
+  store: { account(id: string): Account | undefined; accounts: readonly Account[] },
+  potId: string | undefined,
+  potOf: string,
+): void {
+  if (potId && potOf === potId) throw new StoreError('An account cannot be a pot of itself.', 400);
+  const parent = store.account(potOf);
+  if (!parent) throw new StoreError('The account the pot is inside is unknown.', 400);
+  if (parent.potOf) throw new StoreError(`${parent.name} is itself a pot: a pot cannot hold another pot.`, 400);
+  if (potId && store.accounts.some((a) => a.potOf === potId)) {
+    throw new StoreError(`${store.account(potId)?.name ?? 'It'} has pots inside it: a pot cannot itself be inside another account.`, 400);
+  }
 }
 
 const TX_SORT_KEYS = ['date', 'amount', 'payee', 'account', 'category'] as const;
@@ -386,6 +408,7 @@ export function dataRoutes(ctx: AppContext): Hono {
 
   app.post('/accounts', async (c) => {
     const body = await readJson(c, NewAccountBody);
+    if (body.potOf) checkPotOf(store, undefined, body.potOf);
     let institutionId = body.institutionId;
     if (!institutionId && body.institutionName) {
       const cat = findInstitution(body.institutionName);
@@ -418,6 +441,7 @@ export function dataRoutes(ctx: AppContext): Hono {
       ...(body.last4 ? { last4: body.last4 } : {}),
       ...(body.openedOn ? { openedOn: body.openedOn } : {}),
       ...(body.spaces?.length ? { spaces: body.spaces } : {}),
+      ...(body.potOf ? { potOf: body.potOf } : {}),
       ...(body.notes ? { notes: body.notes } : {}),
       ...(body.pension ? { pension: body.pension } : {}),
       ...(body.flexibleIsa !== undefined ? { flexibleIsa: body.flexibleIsa } : {}),
@@ -498,6 +522,7 @@ export function dataRoutes(ctx: AppContext): Hono {
         if (older.continues?.accountId === account.id) throw new StoreError(`${older.name} carries on from this account already.`, 400);
         if (older.closedOn && older.closedOn >= body.continues.from) throw new StoreError(`${older.name} was still open on that day.`, 400);
       }
+      if (body.potOf) checkPotOf(store, account.id, body.potOf);
       return merged as Account;
     };
     let institutionId: string | undefined;

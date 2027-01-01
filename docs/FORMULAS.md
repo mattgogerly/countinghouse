@@ -195,7 +195,10 @@ account it is, is the union of intervals:
     start is not printed either (unless a range gives it: `fromStated`);
 - each hand-entered transaction's day;
 - each stretch you confirmed nothing is missing from (`coverage.json`);
-- for an account with transactions but no import records: from its first to its last transaction.
+- for an account with transactions but no import records: from its first to its last transaction;
+- for a pot (`potOf`, a Monzo-style pot inside its current account): also its parent account's
+  coverage, cut to the pot's own life (`openedOn`…`closedOn`). A pot has no documents of its own —
+  its parent's statements cover its days too, so quiet days after its last row are not gaps.
 
 **Missing days** (`missingDays`) are the one rule for whether a period's data is complete. Settings
 → Data health, the Tax year page (ISA, LISA, pension and interest figures, and pension

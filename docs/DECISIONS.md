@@ -4654,3 +4654,21 @@ now leaves out what the remote has on any branch ([LEAK_GUARD.md](LEAK_GUARD.md)
   private remote could reach a public one unchecked. That is stricter for a fork whose `main` is behind: update it first.
 - **A URL, or a remote that pushes elsewhere than it fetches from, has no refs to go by**, so only the branch's
   old tip there is left out.
+
+## 2027-01-01: A pot is a subset of its account (`potOf`)
+
+Monzo holds pots inside a current account: each has its own balance and rows, and the account's
+statement shows money leaving for a pot but not what the pot paid out of it. As accounts of their
+own, a pot had no statements, so quiet days after its last row were "no document covers" gaps —
+and confirming those added a line to Confirmed: nothing missing every month.
+
+- **`Account.potOf`** names the account a pot is inside: one level only (a pot cannot hold a pot),
+  never its own account, and a parent cannot be deleted while a pot is inside it.
+- **The parent's coverage covers the pot's days too** (`coveredIntervals`): the parent's intervals
+  are added to the pot's own, cut to the pot's life (`openedOn`…`closedOn`). A pot's own rows,
+  imports and confirmations still count, and a gap in the parent's documents is the pot's gap too.
+- **The coverage grid reads a pot's source as its parent's**: a pot whose parent has imports is
+  `imports`, not `transactions`.
+- Considered: making every pot a `spaces` entry on its parent, as Starling's Spaces are counted in
+  the statement balance. Monzo's statement balance leaves pot money out, so a pot's rows must move
+  its own balance; a space's do not.

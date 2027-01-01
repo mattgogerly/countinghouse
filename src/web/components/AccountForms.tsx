@@ -127,6 +127,7 @@ export function AccountDialog({ open, onOpenChange, account, institutionName }: 
   const [currency, setCurrency] = useState(account?.currency ?? 'GBP');
   const [aliases, setAliases] = useState((account?.aliases ?? []).join(', '));
   const [spaces, setSpaces] = useState((account?.spaces ?? []).join(', '));
+  const [potOf, setPotOf] = useState(account?.potOf ?? '');
   const [include, setInclude] = useState(account?.includeInNetWorth ?? true);
   const [flexible, setFlexible] = useState(account?.flexibleIsa ?? false);
   const [pensionMethod, setPensionMethod] = useState(account?.pension?.method ?? '');
@@ -167,6 +168,8 @@ export function AccountDialog({ open, onOpenChange, account, institutionName }: 
           .map((a) => a.trim())
           .filter(Boolean),
         ...(meta.balanceMode === 'ledger' ? { spaces: [...new Set(spaces.split(',').map((x) => x.trim()).filter(Boolean))] } : {}),
+        // A pot inside another account: its parent's statements cover its days too.
+        ...(account ? { potOf: potOf || null } : potOf ? { potOf } : {}),
         ...detailsBody(account, { institutionId: inst?.id, institution, shown: shownInstitution, pension: Boolean(meta.pension), method: pensionMethod, payableAge: payableAge ?? undefined, revaluation: revaluation ?? undefined, increases: increases ?? undefined, notes }),
         ...(last4.trim() ? { last4: last4.trim() } : account ? { last4: null } : {}),
         ...(meta.isa && type !== 'lisa' ? { flexibleIsa: flexible } : {}),
@@ -230,6 +233,21 @@ export function AccountDialog({ open, onOpenChange, account, institutionName }: 
         {meta.balanceMode === 'ledger' && (
           <Field label="Spaces in its balance" hint="Spaces or pots its statements count in the balance, comma separated: moves to and from them are left out of imports">
             <Input value={spaces} onChange={(e) => setSpaces(e.target.value)} placeholder="e.g. Holiday, Rainy day" />
+          </Field>
+        )}
+        {meta.balanceMode === 'ledger' && !companyId && (
+          <Field label="Pot inside" hint="Another of your accounts it is a pot of (a Monzo pot inside its current account): that account's statements cover its days too">
+            <Select value={potOf} onChange={(e) => setPotOf(e.target.value)}>
+              <option value="">None</option>
+              {data.accounts
+                .filter((a) => a.id !== account?.id && !a.potOf)
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                    {a.status === 'closed' ? ' (closed)' : ''}
+                  </option>
+                ))}
+            </Select>
           </Field>
         )}
         <Field label="Opened on" hint="Its data need not go back further than this">

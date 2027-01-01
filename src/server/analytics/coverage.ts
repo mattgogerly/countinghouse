@@ -165,19 +165,37 @@ export function coveredIntervals(store: Store, account: Account): Interval[] {
   // The account's own confirmations, whoever's account it is (a company's has its own page).
   const confirmed = store.coverageConfirmationsOf(account.id).map((c) => ({ from: c.from, to: c.to }));
   const fromImports = importIntervals(store, account.id);
+  let own: Interval[];
   if (fromImports.length) {
     const manual = txs.filter((t) => !t.source.importId).map((t) => ({ from: t.date, to: t.date }));
-    return mergeIntervals([...fromImports, ...manual, ...confirmed]);
-  }
-  if (txs.length) return mergeIntervals([{ from: txs[0]!.date, to: txs[txs.length - 1]!.date }, ...confirmed]);
-  return mergeIntervals(confirmed);
+    own = mergeIntervals([...fromImports, ...manual, ...confirmed]);
+  } else if (txs.length) own = mergeIntervals([{ from: txs[0]!.date, to: txs[txs.length - 1]!.date }, ...confirmed]);
+  else own = mergeIntervals(confirmed);
+  // A pot is a subset of its parent account: its parent's documents cover the pot's days too.
+  const parent = account.potOf ? store.account(account.potOf) : undefined;
+  if (!parent || parent.id === account.id) return own;
+  const inherited = coveredIntervals(store, parent)
+    .map((i) => withinLife(i, account))
+    .filter((i): i is Interval => i !== undefined);
+  return mergeIntervals([...own, ...inherited]);
+}
+
+/** An interval cut to an account's own life (openedOn…closedOn), or none if it misses it. */
+function withinLife(i: Interval, account: Pick<Account, 'openedOn' | 'closedOn'>): Interval | undefined {
+  const from = account.openedOn && account.openedOn > i.from ? account.openedOn : i.from;
+  const to = account.closedOn && account.closedOn < i.to ? account.closedOn : i.to;
+  return from <= to ? { from, to } : undefined;
 }
 
 /** A ledger account's coverage, for the coverage grid and the days every account covers (`Coverage`). */
 export function accountCoverage(store: Store, account: Account): AccountCoverage {
   const empty: AccountCoverage = { accountId: account.id, intervals: [], from: null, to: null, source: 'none' };
   if (!isTransactionAccount(account)) return empty;
-  const source: AccountCoverage['source'] = importIntervals(store, account.id).length ? 'imports' : store.transactions(account.id).length ? 'transactions' : 'none';
+  // A pot's days come from its parent's statements too: it has no documents of its own (coverage.ts top).
+  const parent = account.potOf ? store.account(account.potOf) : undefined;
+  const fromImports = importIntervals(store, account.id).length > 0 || (parent !== undefined && importIntervals(store, parent.id).length > 0);
+  const hasRows = store.transactions(account.id).length > 0 || (parent !== undefined && store.transactions(parent.id).length > 0);
+  const source: AccountCoverage['source'] = fromImports ? 'imports' : hasRows ? 'transactions' : 'none';
   if (source === 'none') return empty;
   const intervals = coveredIntervals(store, account);
   return { accountId: account.id, intervals, from: intervals[0]!.from, to: intervals[intervals.length - 1]!.to, source };

@@ -181,6 +181,12 @@ export const AccountSchema = z.object({
    */
   spaces: z.array(z.string().min(1).max(80)).max(30).optional(),
   /**
+   * The account this one is a pot of (a Monzo-style pot held inside its current account): part of
+   * that account, not another account's money. Its own rows make its balance, and its days are
+   * covered by its parent's statements too (analytics/coverage.ts).
+   */
+  potOf: SlugSchema.optional(),
+  /**
    * ledger: balance moves exactly with transactions (bank, savings, cards, loans, cash ISAs).
    * market: balance is a valuation that moves with markets (investments, pensions, property);
    * valuations are anchors and only external cash flows are added between them.
