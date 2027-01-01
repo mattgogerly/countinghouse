@@ -1720,6 +1720,13 @@ export class Store extends EventEmitter {
         this.state.accounts.filter((a) => a.id !== accountId),
         `account: delete ${accountId}`,
       );
+      // Its own files go too: an empty transactions folder left behind is read back as a phantom account.
+      this.state.transactions.delete(accountId);
+      this.state.balances.delete(accountId);
+      this.state.holdings.delete(accountId);
+      await rm(this.abs(`transactions/${accountId}`), { recursive: true, force: true });
+      await rm(this.abs(`balances/${accountId}.jsonl`), { force: true });
+      await rm(this.abs(`holdings/${accountId}.jsonl`), { force: true });
     });
   }
 

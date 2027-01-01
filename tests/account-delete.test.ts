@@ -2,7 +2,7 @@
 // what to change first, so nothing is left naming an account that is not there. One left so by an older
 // version or a hand edit does not stop the rest being saved. All data here is invented.
 
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createElement as h, type ComponentType } from 'react';
@@ -287,5 +287,21 @@ describe('a goal left naming an account that is gone', () => {
     const words = (named: string[]) => renderToStaticMarkup(h(GoalAccounts, { accounts, named, onChange: () => undefined })).replace(/<[^>]+>/g, '|').split('|').filter(Boolean);
     expect(words(['main'])).toEqual(['Main']);
     expect(words(['old', 'gone'])).toEqual(['Main', 'Old saver (closed)', 'An account that is no longer here']);
+  });
+});
+
+describe('an account deleted after its rows are gone', () => {
+  it('takes its transactions folder with it, so no phantom is left for data health', async () => {
+    await send('POST', '/accounts', { id: 'example-empty', name: 'Example Empty', type: 'savings' });
+    const added = await app.app.request('http://127.0.0.1/api/transactions', {
+      method: 'POST',
+      headers: { host: '127.0.0.1', 'x-finance-csrf': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ accountId: 'example-empty', date: '2026-02-01', amount: -5, description: 'MOVE' }),
+    });
+    expect(added.status).toBe(201);
+    const { id } = (await added.json()) as { id: string };
+    expect((await send('DELETE', `/transactions/${id}`)).status).toBe(200);
+    expect((await send('DELETE', '/accounts/example-empty')).status).toBe(200);
+    expect(await readdir(path.join(dir, 'data', 'transactions'))).not.toContain('example-empty');
   });
 });
