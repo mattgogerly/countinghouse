@@ -153,7 +153,7 @@ function cashSplit(parts: MonthWhereItem['parts']): { current: number; savings: 
   return { current: fromMinor(current), savings: fromMinor(savings) };
 }
 
-/** One row of "Where it went": its label, every part on its own line, and its amount. */
+/** One row of "Where it went": its label, the first four parts (then "and N more"), and its amount. */
 function WhereRow({ label, amount, parts }: { label: string; amount: number; parts: MonthWhereItem['parts'] }) {
   return (
     <tr>
@@ -161,11 +161,13 @@ function WhereRow({ label, amount, parts }: { label: string; amount: number; par
         {label}
         {parts.length > 0 && (
           <div className="text-xs text-ink-3">
-            {parts.map((p) => (
-              <div key={p.id}>
+            {parts.slice(0, 4).map((p, n) => (
+              <Fragment key={p.id}>
+                {n > 0 && ' · '}
                 {p.name} <Money value={p.amount} decimals={0} sign={parts.length > 1} />
-              </div>
+              </Fragment>
             ))}
+            {parts.length > 4 && ` · and ${parts.length - 4} more`}
           </div>
         )}
       </td>
@@ -216,10 +218,7 @@ function Figures({ s, wide = false }: { s: MonthSummary; wide?: boolean }) {
           <tbody>
             {s.whereItWent.items.map((i) => {
               const split = i.id === 'cash' ? cashSplit(i.parts) : undefined;
-              // "Moved between accounts" and "Settled with the other owner" are plain rows: no parts listed.
-              if (!split) {
-                return <WhereRow key={i.id} label={i.label} amount={i.amount} parts={i.id === 'unknown' || i.id === 'joint' ? [] : i.parts} />;
-              }
+              if (!split) return <WhereRow key={i.id} label={i.label} amount={i.amount} parts={i.parts} />;
               const current = i.parts.filter((p) => p.type === 'current');
               const savings = i.parts.filter((p) => p.type !== 'current');
               // A row only for accounts that moved: £0 between two savings accounts is still said.

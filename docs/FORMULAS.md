@@ -2369,24 +2369,18 @@ From the rows in the month on your cash accounts (current, savings, Premium Bond
   (§14) whose other side is such an account, by account; plus income and spending on those
   accounts and any other that is neither cash, card nor loan (interest kept in a cash ISA).
 - **Paid off loans**: borrowed − the rows' parts whose other side is a loan + income less spending
-  on loans, one part for each loan account. Below nothing (interest more than was repaid) it
-  reads **Interest added to loans**. A Tuition Fee Loan's payment to the university (borrowed and
-  spent on the loan) and a maintenance instalment (borrowed and moved from the loan) each come to
-  nothing.
+  on loans. A Tuition Fee Loan's payment to the university (borrowed and spent on the loan) and a
+  maintenance instalment (borrowed and moved from the loan) each come to nothing.
 - **Paid for or lent to your company**: Σ −amount of the rows on your cash accounts and cards
   marked as paid for a company of yours or a loan with it (§14), by company. When it paid back more
   than you paid or lent (a net below nothing), the line reads **Paid back by your company**.
-- **Moved between accounts** (`unknown`): each part of a row that is not income or spending and
-  has no other side among your accounts — sent away or come back, netted into one figure (the
-  row is shown without its parts; they are in `parts`, by payee — your own Revolut, a transfer to
-  yourself).
-- **Settled with the other owner** (`joint`): the net of money between you and the other owners
-  of joint accounts — their share of what you paid in or took out (a transfer between two of your
-  accounts that you own different shares of: into a joint account, a joint investment account or
-  a joint mortgage, or out of one; §2, "Joint accounts"), and what went in or out of a joint
-  account with no other side (their own payments in and out) — by joint account, netted into one
-  line (the parts are in `parts`, by account). Positive: you left that much with them; negative:
-  they put that much in for you.
+- **Sent to accounts the app doesn't know**: each part of a row that is not income or spending and
+  has no other side among your accounts, by payee (your own Revolut, a transfer to yourself). A transfer
+  between two of your accounts that you own different shares of (into a joint account, a joint investment
+  account or a joint mortgage, or out of one) is here for the part that became, or was, the other owner's
+  (§2, "Joint accounts"), as "The other owner's share of …"; the item for the other account has your share.
+  When more came back from them than went (a withdrawal from an exchange), the net is negative
+  and the line reads **Came back from accounts the app doesn't know**.
 - **Not placed**: what is left: a transfer between your accounts whose other side falls in the next
   month, or a row the app cannot place. Shown so the items always add up.
 

@@ -171,7 +171,7 @@ describe('a month’s figures', () => {
     expect(m.categories.groups.find((g) => g.id === groceries.group!.id)!.amount).toBe(125.5);
   });
 
-  it('where it went names money sent to accounts not tracked, paid onto cards and into an ISA, and always adds up', async () => {
+  it('where it went names money sent to accounts the app doesn’t know, paid onto cards and into an ISA, and always adds up', async () => {
     await months();
     await store.setAccounts([...store.accounts, acct('card', 'credit_card')]);
     await store.addTransactions(
@@ -187,14 +187,14 @@ describe('a month’s figures', () => {
     );
     const w = new Analytics(store).month('2026-08').whereItWent;
     const item = (id: string) => w.items.find((i) => i.id === id);
-    expect(item('unknown')).toMatchObject({ label: 'Moved between accounts', amount: 250, parts: [{ name: 'Example Broker', amount: 250, count: 1 }] });
+    expect(item('unknown')).toMatchObject({ label: 'Sent to accounts the app doesn’t know', amount: 250, parts: [{ name: 'Example Broker', amount: 250, count: 1 }] });
     expect(item('invested')).toMatchObject({ amount: 300, parts: [{ id: 'isa', amount: 300 }] });
     expect(item('cards')!.amount).toBe(20);
     expect(item('unexplained')).toBeUndefined();
     expect(w.items.reduce((s, i) => s + toMinor(i.amount), 0)).toBe(toMinor(w.total));
   });
 
-  it('where it went nets money sent to and come back from accounts not tracked in one line', async () => {
+  it('where it went says money came back from accounts the app doesn’t know when more came in than went', async () => {
     await months();
     await store.addTransactions(
       [
@@ -204,7 +204,7 @@ describe('a month’s figures', () => {
       't',
     );
     const w = new Analytics(store).month('2026-08').whereItWent;
-    expect(w.items.find((i) => i.id === 'unknown')).toMatchObject({ label: 'Moved between accounts', amount: -250 });
+    expect(w.items.find((i) => i.id === 'unknown')).toMatchObject({ label: 'Came back from accounts the app doesn’t know', amount: -250 });
     expect(w.items.reduce((s, i) => s + toMinor(i.amount), 0)).toBe(toMinor(w.total));
   });
 
